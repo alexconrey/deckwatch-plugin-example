@@ -19,8 +19,8 @@ The plugin acts when deckwatch saves the whole Deployment, if the
 Deployment's own `metadata.annotations` has the annotation at that moment.
 
 **A new Deployment:** create it with the MCP tool `create_deployment`, with
-`"example.deckwatch.io/enabled": "true"` in `annotations`. That call runs the
-plugin.
+`"example.deckwatch.io/enabled": "true"` in `annotations`, not
+`pod_annotations`. That call runs the plugin.
 
 **An existing Deployment:**
 
@@ -28,10 +28,11 @@ plugin.
    in deckwatch's YAML editor or with
    `kubectl annotate deployment <name> -n <namespace> example.deckwatch.io/enabled=true`.
    Over MCP, `apply_manifest` can set it, but its description says to call
-   it only when the user asks and has confirmed the manifest. Don't use the
-   MCP tool `update_deployment_annotations` or a REST update's
-   `pod_annotations`: they set the pod template's annotations, which the
-   plugin ignores.
+   it only when the user asks and has confirmed the manifest.
+
+   Anything called `pod_annotations`, and the MCP tool
+   `update_deployment_annotations`, set the pod template's annotations, which
+   the plugin ignores.
 2. Save the Deployment with the MCP tool `update_deployment`, in deckwatch's
    UI, or with its REST API
    (`PUT /api/namespaces/<namespace>/deployments/<name>`). That save runs the
