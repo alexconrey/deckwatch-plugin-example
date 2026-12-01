@@ -15,18 +15,34 @@ deckwatch's `list_plugins` tool should show `example` as enabled and loaded.
 
 ## Opt in
 
-1. Add `example.deckwatch.io/enabled: "true"` to the Deployment's
-   `metadata.annotations`.
-2. Have the Deployment saved through deckwatch's UI or its REST API
-   (`PUT /api/namespaces/<namespace>/deployments/<name>`). That save is what
-   runs the plugin.
+The plugin acts when deckwatch saves the whole Deployment, if the
+Deployment's own `metadata.annotations` has the annotation at that moment.
 
-In deckwatch 0.7.0 nothing else runs it: not the MCP tools
-`create_deployment`, `update_deployment` or `apply_manifest`, not the YAML
-editor, and not kubectl or GitOps
-([deckwatch#283](https://github.com/alexconrey/deckwatch/issues/283)). If you
-can only use MCP tools, add the annotation, then ask the operator to save the
-Deployment in deckwatch's UI.
+**A new Deployment:** create it with the MCP tool `create_deployment`, with
+`"example.deckwatch.io/enabled": "true"` in `annotations`. That call runs the
+plugin.
+
+**An existing Deployment:**
+
+1. Add `example.deckwatch.io/enabled: "true"` to its `metadata.annotations`,
+   in deckwatch's YAML editor or with
+   `kubectl annotate deployment <name> -n <namespace> example.deckwatch.io/enabled=true`.
+   Over MCP, `apply_manifest` can set it, but its description says to call
+   it only when the user asks and has confirmed the manifest. Don't use the
+   MCP tool `update_deployment_annotations` or a REST update's
+   `pod_annotations`: they set the pod template's annotations, which the
+   plugin ignores.
+2. Save the Deployment with the MCP tool `update_deployment`, in deckwatch's
+   UI, or with its REST API
+   (`PUT /api/namespaces/<namespace>/deployments/<name>`). That save runs the
+   plugin. `update_deployment` needs a field to set: giving a container the
+   image it already runs is enough.
+
+Adding the annotation doesn't run the plugin, and neither do GitOps, scaling,
+restarting, rolling back or the other changes to a single field
+([deckwatch#283](https://github.com/alexconrey/deckwatch/issues/283)). In
+deckwatch 0.7.0, `create_deployment` and `update_deployment` don't run it
+either: only a save in deckwatch's UI or through its REST API does.
 
 ## Check it worked
 
