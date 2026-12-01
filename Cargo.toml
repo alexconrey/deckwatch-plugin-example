@@ -1,6 +1,6 @@
 [package]
 name = "deckwatch-plugin-example"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 description = "Reference deckwatch plugin that exercises every feature of deckwatch-plugin-sdk"
 repository = "https://github.com/alexconrey/deckwatch-plugin-example"
