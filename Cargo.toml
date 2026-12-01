@@ -17,5 +17,5 @@ crate-type = ["cdylib"]
 # macros. The default "http" feature provides HttpRequest.
 extism-pdk = "1"
 # Pin the SDK by tag, never by branch.
-deckwatch-plugin-sdk = { git = "https://github.com/alexconrey/deckwatch-plugin-sdk", tag = "v0.10.0" }
+deckwatch-plugin-sdk = { git = "https://github.com/alexconrey/deckwatch-plugin-sdk", tag = "v0.10.2" }
 serde_json = "1"
