@@ -1,10 +1,10 @@
 # deckwatch-plugin-example
 
-A reference [deckwatch](https://github.com/alexconrey/deckwatch) plugin that uses **every feature of [deckwatch-plugin-sdk](https://github.com/alexconrey/deckwatch-plugin-sdk) v0.10.0**. Read it alongside the [SDK README](https://github.com/alexconrey/deckwatch-plugin-sdk#readme): this repository shows each feature in working, tested code, and the SDK README documents the contract.
+A reference [deckwatch](https://github.com/alexconrey/deckwatch) plugin that uses **every feature of [deckwatch-plugin-sdk](https://github.com/alexconrey/deckwatch-plugin-sdk) v0.10.2**. Read it alongside the [SDK README](https://github.com/alexconrey/deckwatch-plugin-sdk#readme): this repository shows each feature in working, tested code, and the SDK README documents the contract.
 
 | | |
 |---|---|
-| SDK | `deckwatch-plugin-sdk` `v0.10.0` |
+| SDK | `deckwatch-plugin-sdk` `v0.10.2` |
 | Rust | 1.99, pinned in `rust-toolchain.toml` |
 | deckwatch | **v0.7.0 or later** (checked against the v0.7.0 release), the first release that understands the two `key_value` settings and reads plugin events. The rest works on v0.6.4+, but v0.6.7 and older can't parse this plugin's metadata. See [compatibility](#compatibility) |
 
@@ -26,7 +26,8 @@ A reference [deckwatch](https://github.com/alexconrey/deckwatch) plugin that use
   - an MCP tuning field;
   - the cache resource;
   - capability ordering;
-  - the minimum deckwatch version.
+  - the minimum deckwatch version;
+  - an Agent Skill that tells AI agents how to opt a Deployment in.
 
 ## SDK features and where they're used
 
@@ -36,6 +37,7 @@ A reference [deckwatch](https://github.com/alexconrey/deckwatch) plugin that use
 | `ConfigField` of each type a plugin sends (`String`, `Secret`, `Bool`, `Select`, `KeyValue`), with `default`, `required`, `options`, `env_source` | [`metadata::config_schema`](src/metadata.rs) |
 | Reading settings: `bool`, `select` and `key_value` values; `parse_key_value_field` | [`config::Config::from_lookup`](src/config.rs) |
 | `McpTuningField` | [`metadata::metadata`](src/metadata.rs) |
+| `skills`: an Agent Skill built with `include_skill!` from [`skills/example-opt-in/`](skills/example-opt-in), with a listed reference file, checked with `validate_skills()` | [`metadata::skills`](src/metadata.rs) |
 | `PluginResource`: form fields, `singleton`, `output_keys` | [`metadata::cache_resource`](src/metadata.rs) |
 | `provides`, `optional_depends_on`, and reading another plugin's `plugin_outputs` | [`metadata`](src/metadata.rs), [`apply::apply`](src/apply.rs) |
 | `min_deckwatch_version` (no `v` prefix) | [`metadata`](src/metadata.rs) |
@@ -62,6 +64,7 @@ Not used, on purpose:
 - **`ConfigFieldType::Unknown`** is what a host reads for a type it doesn't know; plugins never send it.
 - **`SidecarSpec.cpu` and `memory`** are deprecated in favour of the split request/limit fields.
 - **`service_account_name`** is the plain alternative to `wants_service_account`.
+- **`ResourceProvisionResult.wants_service_accounts`** (0.10.2): no deckwatch release reads it yet, so the cache's ServiceAccount stays in `kubernetes_resources`.
 - **The `telemetry::attribute` names** label the host's own spans.
 
 ## Try it in deckwatch
@@ -114,6 +117,7 @@ Checked against the deckwatch v0.7.0 release. The [SDK README](https://github.co
   - **Invalid `TAGS`** is an error: it marks the cache **failing**, with a `PluginProvisionFailed` Kubernetes Event on the application's Deployments and a `plugin_failing` notification (at most one per 10 minutes). The other error codes, `example.unknown_resource` and `example.cache_failed`, show the pattern but don't occur here: deckwatch only provisions resources the plugin declares, and `exports` always reports the sidecar cache as ready.
   - The info events (`example.cache_creating`, `example.cache_ready`) never become Kubernetes Events. A provision or refresh with no warnings or errors gets a `PluginProvisioned` event instead.
 - **`trace_context`** arrives while deckwatch exports OTLP traces, and the webhook forwards it as `traceparent`.
+- **The Agent Skill** isn't served yet: no deckwatch release reads `skills` ([deckwatch#430](https://github.com/alexconrey/deckwatch/issues/430)). Its text describes deckwatch 0.7.0: only a Deployment saved through deckwatch's UI or REST API runs `apply()`, not MCP, the YAML editor, kubectl or GitOps ([deckwatch#283](https://github.com/alexconrey/deckwatch/issues/283)).
 - **Deprovisioning** deletes the warm-up Job and the cache's ServiceAccount listed in `delete_kubernetes_resources`. The deprovision `message` comes back in the DELETE response, appears in the UI, and becomes the note of a `PluginDeprovisioned` Kubernetes Event.
 - **The field sweep:** when an application's last resource (here, the cache) is removed, deckwatch removes everything its reconcile loop applied to workloads it stamped with its `plugins.deckwatch.io/fields-owner` annotation: the cache sidecar, its env vars and annotation, and `apply()`'s annotation and label.
 - **Still open in deckwatch:**
@@ -146,6 +150,7 @@ Checked against the deckwatch v0.7.0 release. The [SDK README](https://github.co
 | `src/apply.rs` | `apply()` |
 | `src/resources.rs` | `provision()`, `deprovision()`, the webhook |
 | `src/exports.rs` | The four `#[plugin_fn]` exports (wasm32 only), the only code that calls the extism host |
+| `skills/example-opt-in/` | The Agent Skill `metadata()` returns: `SKILL.md` and `references/settings.md`, embedded at build time |
 | `.cargo/config.toml` | Makes `wasm32-unknown-unknown` the default build target |
 | `rust-toolchain.toml` | Pins Rust 1.99 with the wasm32 target |
 
@@ -177,8 +182,9 @@ Put that checksum in the plugin's `sha256` setting so deckwatch rejects any othe
 
 1. Rename the package in `Cargo.toml` and `metadata::NAME`, and register the plugin under the same name.
 2. Change the opt-in annotation (`apply::OPT_IN`), the config keys (`metadata::keys`) and the event codes (`metadata::codes`, keeping the `<name>.` prefix).
-3. Keep the split between plain logic and `exports.rs`, so everything stays testable on the host.
-4. Pin the SDK by tag, never by branch.
+3. Rewrite the skill for your plugin, and rename its directory and its frontmatter `name` so they start with your plugin's name and `-`.
+4. Keep the split between plain logic and `exports.rs`, so everything stays testable on the host.
+5. Pin the SDK by tag, never by branch.
 
 ## Private repositories
 
